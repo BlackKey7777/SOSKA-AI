@@ -1,0 +1,1 @@
+import "./globals.css";export const metadata={title:"SOSKA AI — Club Operations",description:"AI support and staff academy for computer clubs"};export default function RootLayout({children}){return <html lang="ru"><body>{children}</body></html>}
