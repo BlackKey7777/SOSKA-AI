@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "../lib/supabase";
 import { shuffle } from "../lib/quiz-utils.mjs";
 import { QUIZ } from "./quiz";
-import { KNOWLEDGE } from "./knowledge";
 
 const NAV = [
   ["overview","Обзор","⌂"],["academy","Академия","▤"],["support","AI-поддержка","✳"],["club","Мой клуб","◈"],["profile","Профиль","◎"]
