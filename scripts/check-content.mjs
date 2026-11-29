@@ -4,7 +4,7 @@ import { shuffle } from "../src/lib/quiz-utils.mjs";
 
 const quiz = readFileSync("src/app/quiz.js", "utf8");
 const knowledge = readFileSync("src/app/knowledge.js", "utf8");
-const knowledgeArticles = [...knowledge.matchAll(/\\{(?:title|"title"):/g)];
+const knowledgeArticles = [...knowledge.matchAll(/\{(?:title|"title"):/g)];
 assert.equal(knowledgeArticles.length, 18, "Expected 18 knowledge base articles");
 assert.ok(knowledge.includes("Как скачать и установить заблокированную в России программу на Windows"), "Windows blocked-app guide must be present");
 assert.ok(knowledge.includes("SmartScreen заблокировал запуск приложения"), "SmartScreen troubleshooting guide must be present");
