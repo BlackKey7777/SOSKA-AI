@@ -93,3 +93,14 @@ button,input,select{ -webkit-tap-highlight-color:transparent}
 .install-help{line-height:1.7}
 @media(min-width:1200px){.content-area{padding-top:42px}}
 @media(max-width:760px){.content-area{padding-left:18px;padding-right:18px}.topbar{padding:0 16px}.status-pill{display:none}}
+
+
+/* Consistent semantic navigation icons */
+.nav-icon{display:grid;place-items:center;flex:0 0 20px;width:20px;height:20px;font-size:0}
+.nav-icon svg{display:block;width:19px;height:19px}
+.mobile-nav button span{display:grid;place-items:center;min-height:21px;font-size:0}
+.mobile-nav button span svg{display:block;width:20px;height:20px}
+.quick-icon svg{display:block;width:19px;height:19px}
+.mobile-toggle{display:none;align-items:center;justify-content:center}
+.mobile-toggle svg{width:21px;height:21px}
+@media(max-width:760px){.mobile-toggle{display:flex}}
