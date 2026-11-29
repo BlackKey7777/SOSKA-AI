@@ -50,17 +50,22 @@ export default function Home(){
 
   const loadWorkspace=useCallback(async (user)=>{
     if(!supabase||!user)return;
-    const [p,c,m,co,pr,k]=await Promise.all([
+    const [p,c,co,pr,k]=await Promise.all([
       supabase.from("profiles").select("*").eq("id",user.id).maybeSingle(),
       supabase.from("club_members").select("club_id,role,clubs(id,name,created_at)").eq("user_id",user.id).limit(1).maybeSingle(),
-      supabase.from("club_members").select("id,user_id,role,profiles(display_name,public_id)").limit(100),
       supabase.from("courses").select("id,slug,title,description,category,level,duration_minutes,lessons(id,position,title,content,quiz)").eq("published",true).order("title"),
       supabase.from("course_progress").select("*").eq("user_id",user.id),
       supabase.from("knowledge_articles").select("id,title,category,body,tags").eq("published",true)
     ]);
     if(p.data)setProfile(p.data);
-    if(c.data?.clubs){setClub(c.data.clubs);setMembers((m.data||[]).filter(x=>x.club_id===c.data.club_id));}
-    else {setClub(null);setMembers([]);}
+    if(c.data?.clubs){
+      setClub(c.data.clubs);
+      const {data:memberRows}=await supabase.from("club_members").select("id,user_id,role").eq("club_id",c.data.club_id);
+      const ids=(memberRows||[]).map(x=>x.user_id);
+      const {data:profiles}=ids.length?await supabase.from("profiles").select("id,display_name,public_id").in("id",ids):{data:[]};
+      const profileMap=new Map((profiles||[]).map(x=>[x.id,x]));
+      setMembers((memberRows||[]).map(x=>({...x,profiles:profileMap.get(x.user_id)||null})));
+    } else {setClub(null);setMembers([]);}
     if(co.data)setCourses(co.data.map(x=>({...x,lessons:(x.lessons||[]).sort((a,b)=>a.position-b.position)})));
     if(pr.data)setProgress(pr.data);
     if(k.data)setArticles(k.data);
