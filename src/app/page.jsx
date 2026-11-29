@@ -58,7 +58,15 @@ export default function Home(){
       supabase.from("course_progress").select("*").eq("user_id",user.id),
       supabase.from("knowledge_articles").select("id,title,category,body,tags").eq("published",true)
     ]);
-    if(p.data)setProfile(p.data);
+    let profileRow=p.data;
+    if(!profileRow){
+      const {data:createdProfile}=await supabase.from("profiles").insert({
+        id:user.id,
+        display_name:user.user_metadata?.display_name||user.email?.split("@")[0]||"Участник"
+      }).select("*").single();
+      profileRow=createdProfile||null;
+    }
+    if(profileRow)setProfile(profileRow);
     if(c.data?.clubs){setClub(c.data.clubs);setMembers((m.data||[]).filter(x=>x.club_id===c.data.club_id));}
     else {setClub(null);setMembers([]);}
     if(co.data)setCourses(co.data.map(x=>({...x,lessons:(x.lessons||[]).sort((a,b)=>a.position-b.position)})));
