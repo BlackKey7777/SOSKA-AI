@@ -8,7 +8,6 @@ export const metadata = {
   formatDetection: { telephone: false },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
-  themeColor: "#0b0d12"
 };
 
 export const viewport = { themeColor: "#0b0d12" };
