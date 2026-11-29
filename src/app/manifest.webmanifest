@@ -1,0 +1,11 @@
+{
+  "name": "SOSKA AI — Club Operations",
+  "short_name": "SOSKA AI",
+  "description": "Управление компьютерным клубом и обучение персонала",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "orientation": "portrait-primary",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
