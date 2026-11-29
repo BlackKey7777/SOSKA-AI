@@ -13,3 +13,71 @@
 @media(max-width:1100px){.courses-grid{grid-template-columns:repeat(2,1fr)}.content-area{padding:30px 27px 55px}.topbar{padding:0 27px}.hero-art{right:0;width:40%}}
 @media(max-width:760px){.sidebar{position:fixed;left:0;top:0;transform:translateX(-105%);transition:transform .25s;width:275px;box-shadow:20px 0 60px #0008}.sidebar.mobile-open{transform:translateX(0)}.mobile-toggle{display:block}.topbar{height:58px;padding:0 16px;gap:12px}.breadcrumb{font-size:10px;margin-right:auto}.top-actions{gap:10px}.status-pill{display:none}.content-area{padding:25px 16px 95px}.welcome-row{align-items:flex-start}.date-chip{display:none}.hero-card{min-height:300px}.hero-copy{max-width:100%;padding:25px 23px}.hero-copy h2{font-size:30px}.hero-art{opacity:.24;width:100%;right:-30%;pointer-events:none}.stats-grid{grid-template-columns:1fr 1fr}.stat-card:last-child{grid-column:span 2}.quick-grid{grid-template-columns:1fr}.quick-card{min-height:100px;padding-left:68px}.quick-icon{position:absolute;left:17px;top:20px}.quick-card b{margin-top:10px}.courses-grid{grid-template-columns:1fr}.course-cover{height:100px}.quiz-categories{grid-template-columns:1fr}.quiz-category small{margin-left:auto}.support-layout{grid-template-columns:1fr}.support-side{grid-template-columns:1fr 1fr}.chat-messages{height:340px}.academy-banner{padding:18px}.progress-ring{width:70px;height:70px}.club-create-card{padding:28px 18px}.inline-form{flex-direction:column}.inline-form .primary-btn{width:100%}.invite-card .inline-form{flex-direction:row}.invite-card .inline-form input{max-width:none}.app-footer{padding:14px 17px 78px}.mobile-nav{position:fixed;bottom:0;left:0;right:0;z-index:15;display:flex;justify-content:space-around;padding:8px 5px calc(8px + env(safe-area-inset-bottom));background:#10141cf2;border-top:1px solid var(--line);backdrop-filter:blur(20px)}.mobile-nav button{background:transparent;border:0;color:#778091;display:grid;gap:3px;place-items:center;min-width:62px;padding:3px}.mobile-nav button span{font-size:17px}.mobile-nav button small{font-size:8px}.mobile-nav button.active{color:var(--lime)}.auth-card{padding:28px 22px}.auth-kicker{margin-top:32px}.support-side{grid-template-columns:1fr}.mode-tag{display:none}.club-overview{flex-wrap:wrap}.club-overview .role-pill{margin-left:0}.profile-card{align-items:flex-start}.profile-avatar{width:55px;height:55px}.settings-card{align-items:flex-start}.settings-card .role-pill{margin-top:0}.toast{bottom:80px;right:12px}.modal-backdrop{padding:10px}.course-modal,.lesson-modal{padding:23px 18px;max-height:88vh}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+/* Group workspace and role controls */
+.assistant-avatar img{width:26px;height:26px;object-fit:contain;filter:drop-shadow(0 2px 8px #a5f35b55)}
+.group-entry-wrap{max-width:760px;margin-top:24px;display:grid;gap:16px}
+.group-entry-wrap .club-create-card{margin:0;max-width:none;text-align:left;padding:30px}
+.group-entry-wrap .create-symbol{margin:0 0 15px}
+.group-entry-wrap .club-create-card p{max-width:600px;margin:9px 0 20px}
+.group-entry-wrap .inline-form{max-width:none;margin:0}
+.group-entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.group-entry-card{position:relative;display:grid;grid-template-columns:44px 1fr;column-gap:13px;align-items:center;text-align:left;padding:18px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);transition:transform .2s,border-color .2s,background .2s}
+.group-entry-card:hover,.group-entry-card.selected{transform:translateY(-2px);border-color:#9bbf65;background:#171e1a}
+.group-entry-icon{grid-row:span 2;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:19px}
+.admin-icon{background:#a5f35b19;color:var(--lime)}
+.manager-icon{background:#a58cff1c;color:#c2b0ff}
+.group-entry-card b{font-size:12px}
+.group-entry-card small{font-size:10px;color:var(--muted);margin-top:4px}
+.group-entry-card>.quick-arrow{position:absolute;right:15px;top:15px}
+.group-code-form{max-width:100%;padding:23px;border:1px solid #414a59;background:var(--panel);border-radius:14px;animation:rise .22s}
+.group-code-form h3{margin:8px 0;font-size:19px}
+.group-code-form>p{font-size:11px;line-height:1.6;margin:0 0 17px}
+.group-code-form label{display:grid;gap:8px;color:#aab2c0;font-size:10px}
+.group-code-form input{font:13px 'DM Mono',monospace;letter-spacing:.08em;text-transform:uppercase}
+.group-code-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:14px}
+.group-code-actions .outline-btn{margin:0}
+.club-overview-main{min-width:0;flex:1}
+.club-overview-main h2{margin:6px 0}
+.group-codes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:16px}
+.group-code-card{min-width:0;padding:19px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.group-code-card>p{min-height:44px;color:var(--muted);font-size:10px;line-height:1.6;margin:8px 0 15px}
+.code-display{overflow-wrap:anywhere;padding:14px 12px;border:1px dashed #53634b;border-radius:9px;background:#a5f35b0b;color:var(--lime);font:700 19px 'DM Mono',monospace;letter-spacing:.09em;text-align:center}
+.secret-card{border-color:#594b76;background:linear-gradient(145deg,#191625,#151923)}
+.secret-display{border-color:#67568c;background:#a58cff0b;color:#d1c1ff}
+.code-card-actions{display:flex;gap:8px}
+.code-card-actions .outline-btn{flex:1;justify-content:center;margin-top:9px}
+.group-code-card>.outline-btn{width:100%;justify-content:center}
+.rotate-code-btn{display:block;margin:10px auto 0;color:#b9a7ff}
+.rename-group-card{display:grid;grid-template-columns:1fr minmax(240px,1fr);align-items:center;gap:20px;margin-top:14px;padding:18px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
+.rename-group-card b{font-size:12px}
+.rename-group-card p{font-size:10px;margin:5px 0 0}
+.rename-form{display:flex;gap:8px}
+.rename-form input{min-width:0}
+.rename-form .primary-btn{white-space:nowrap}
+.member-identity{min-width:0;flex:1}
+.member-identity b{display:block;font-size:11px}
+.member-identity small{font-size:9px;color:var(--muted)}
+.member-role-select{width:auto;max-width:145px;padding:8px 9px;font-size:10px}
+.member-remove{width:29px;height:29px;flex-shrink:0;border:1px solid #713f46;border-radius:8px;background:#28171b;color:#ff9b9b;font-size:18px;line-height:1}
+.member-remove:disabled{opacity:.5}
+.activity-panel{margin-top:28px}
+.activity-row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-bottom:0;background:var(--panel)}
+.activity-row:nth-child(2){border-radius:11px 11px 0 0}
+.activity-row:last-child{border-bottom:1px solid var(--line);border-radius:0 0 11px 11px}
+.activity-dot{width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--lime);box-shadow:0 0 12px #a5f35b55;flex-shrink:0}
+.activity-row b{display:block;font-size:10px;color:#e3e7ed}
+.activity-row small{display:block;margin-top:4px;color:var(--muted);font-size:9px;line-height:1.5}
+@media(max-width:760px){
+ .group-entry-grid,.group-codes-grid{grid-template-columns:1fr}
+ .group-entry-wrap .club-create-card{padding:24px 18px}
+ .group-code-card>p{min-height:0}
+ .rename-group-card{grid-template-columns:1fr}
+ .rename-form{flex-direction:column}
+ .member-row{flex-wrap:wrap}
+ .member-role-select{margin-left:auto}
+ .member-remove{margin-left:0}
+ .group-code-actions{flex-direction:column-reverse}
+ .group-code-actions button{width:100%}
+}
