@@ -42,6 +42,7 @@ export default function Home(){
   const [courseOpen,setCourseOpen]=useState(null);
   const [lessonOpen,setLessonOpen]=useState(null);
   const [query,setQuery]=useState("");
+  const [supportBusy,setSupportBusy]=useState(false);
   const [messages,setMessages]=useState([{role:"assistant",content:"Привет! Опиши проблему с рабочим местом, сетью, Windows или игрой. Я сначала проверю базу знаний и предложу безопасные шаги диагностики."}]);
   const [questionSet,setQuestionSet]=useState([]);
   const [quizIndex,setQuizIndex]=useState(0);
@@ -191,21 +192,28 @@ export default function Home(){
   };
 
   const answerSupport=async(e)=>{
-    e.preventDefault();const text=query.trim();if(!text)return;
-    setMessages(prev=>[...prev,{role:"user",content:text}]);setQuery("");
-    const pool=[...articles,...KNOWLEDGE];
-    const words=text.toLowerCase().split(/[^а-яёa-z0-9]+/).filter(w=>w.length>2);
-    const ranked=pool.map(a=>({...a,rank:words.reduce((n,w)=>n+((a.title+" "+a.category+" "+(a.tags||[]).join(" ")+" "+a.body).toLowerCase().includes(w)?1:0),0)})).sort((a,b)=>b.rank-a.rank);
-    const maxRank=ranked[0]?.rank||0;
-    const best=ranked.filter(x=>x.rank>0&&x.rank>=Math.max(2,maxRank-1)).slice(0,2);
-    let response=best.length
-      ? "Нашёл подходящие материалы в базе знаний:\n\n"+best.map(a=>"**"+a.title+"**\n"+a.body).join("\n\n---\n\n")+"\n\nЕсли проблема сохраняется, зафиксируй код ошибки и передай её ответственному технику."
-      : "В текущей базе знаний нет точного совпадения. Уточни модель устройства, текст ошибки и затронуто одно рабочее место или весь клуб. Не отключай защиту и не меняй сетевые настройки клуба без согласования.";
-    setTimeout(()=>setMessages(prev=>[...prev,{role:"assistant",content:response}]),220);
-    if(session&&club){
-      const {data:thread,error}=await supabase.from("support_threads").insert({club_id:club.id,opened_by:session.user.id,subject:text.slice(0,120),status:"open",priority:"normal"}).select("id").single();
-      if(!error&&thread){const saved=await supabase.from("support_messages").insert({thread_id:thread.id,user_id:session.user.id,role:"user",content:text});if(!saved.error)await loadWorkspace(session.user);}
-    }
+    e.preventDefault();
+    const text=query.trim();
+    if(!text||supportBusy)return;
+    setMessages(prev=>[...prev,{role:"user",content:text}]);
+    setQuery("");
+    setSupportBusy(true);
+    try{
+      const response=await fetch("/api/support",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text})});
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload.error||"Сервис поддержки временно недоступен.");
+      const answer=payload.answer||"Не удалось сформировать ответ. Уточни описание проблемы.";
+      setMessages(prev=>[...prev,{role:"assistant",content:answer}]);
+      if(session&&club){
+        const {data:thread,error}=await supabase.from("support_threads").insert({club_id:club.id,opened_by:session.user.id,subject:text.slice(0,120),status:"open",priority:"normal"}).select("id").single();
+        if(!error&&thread){
+          const saved=await supabase.from("support_messages").insert({thread_id:thread.id,user_id:session.user.id,role:"user",content:text});
+          if(!saved.error)await loadWorkspace(session.user);
+        }
+      }
+    }catch(error){
+      setMessages(prev=>[...prev,{role:"assistant",content:"Не удалось получить ответ от базы знаний. Проверь подключение и повтори запрос. Если проблема срочная, передай её ответственному технику.\n\nДетали: "+(error?.message||"неизвестная ошибка")}]);
+    }finally{setSupportBusy(false);}
   };
 
   const openCount=progress.reduce((n,p)=>n+(p.completed?1:0),0);
@@ -236,7 +244,7 @@ export default function Home(){
       <div className="sidebar-bottom"><div className="club-mini"><div className="club-avatar">{club?initials(club.name):"＋"}</div><div><b>{club?.name||"Клуб не выбран"}</b><small>{club?"Командное пространство":"Создай своё пространство"}</small></div></div><button className="user-mini" onClick={()=>setSection("profile")}><div className="user-avatar">{initials(profile?.display_name||session.user.email)}</div><span><b>{profile?.display_name||session.user.email.split("@")[0]}</b><small>Мой аккаунт</small></span><span className="more">···</span></button></div>
     </aside>
     <section className="main-panel">
-      <header className="topbar"><button className="mobile-toggle" onClick={()=>setMobileMenu(!mobileMenu)}>☰</button><div className="breadcrumb">SOSKA AI <span>/</span> {NAV.find(x=>x[0]===section)?.[1]||"Обзор"}</div><div className="top-actions">{installPrompt&&<button className="install-btn" onClick={async()=>{installPrompt.prompt();await installPrompt.userChoice;setInstallPrompt(null);}}>↓ Установить</button>}<span className="status-pill"><i/> Система активна</span><button className="top-avatar" onClick={()=>setSection("profile")}>{initials(profile?.display_name||session.user.email)}</button></div></header>
+      <header className="topbar"><button className="mobile-toggle" onClick={()=>setMobileMenu(!mobileMenu)}>☰</button><div className="breadcrumb">SOSKA AI <span>/</span> {NAV.find(x=>x[0]===section)?.[1]||"Обзор"}</div><div className="top-actions">{installPrompt&&<button className="install-btn" onClick={async()=>{installPrompt.prompt();await installPrompt.userChoice;setInstallPrompt(null);}}>↓ Установить</button>}<span className="status-pill"><i/> {supabase?"Система подключена":"Требуется настройка"}</span><button className="top-avatar" onClick={()=>setSection("profile")}>{initials(profile?.display_name||session.user.email)}</button></div></header>
       <div className="content-area">
         {section==="overview"&&<div className="page-enter">
           <div className="welcome-row"><div><div className="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1>Рабочее пространство<span className="accent-dot">.</span></h1><p className="muted">Всё необходимое для стабильной работы клуба — в одном месте.</p></div><div className="date-chip">{new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",weekday:"short"}).format(new Date())}</div></div>
@@ -254,7 +262,7 @@ export default function Home(){
           {quizResult?<div className="quiz-result"><div className="result-score">{Math.round(quizResult.score/quizResult.total*100)}<small>%</small></div><div><h3>{quizResult.score>=Math.ceil(quizResult.total*.7)?"Тест пройден":"Есть что повторить"}</h3><p>Правильных ответов: {quizResult.score} из {quizResult.total}</p><button className="outline-btn" onClick={()=>setQuizResult(null)}>Вернуться к темам</button></div></div>:questionSet.length>0?<div className="quiz-box"><div className="quiz-progress"><span>ВОПРОС {quizIndex+1} / {questionSet.length}</span><div className="mini-track"><i style={{width:((quizIndex+1)/questionSet.length*100)+"%"}}/></div></div><h3>{questionSet[quizIndex].question}</h3><div className="answer-list">{questionSet[quizIndex].options.map((o,i)=><button key={o.text} className={"answer-option "+(selected===i?"chosen":"")} onClick={()=>setSelected(i)}><span className="answer-letter">{String.fromCharCode(65+i)}</span>{o.text}</button>)}</div><button className="primary-btn" disabled={selected===null} onClick={answerQuestion}>{quizIndex+1===questionSet.length?"Завершить тест":"Следующий вопрос"} <span>→</span></button></div>:<div className="quiz-categories">{QUIZ.map((q,i)=><button className="quiz-category" key={q.category} onClick={()=>startQuiz(q.category)}><span className="category-num">0{i+1}</span><b>{q.category}</b><small>7 вопросов · ~3 мин</small><span className="quick-arrow">↗</span></button>)}</div>}
         </div>}
 
-        {section==="support"&&<div className="page-enter"><div className="eyebrow">SOSKA INTELLIGENCE</div><h1>AI-поддержка<span className="accent-dot">.</span></h1><p className="muted">Техническая база знаний и пошаговая диагностика оборудования клуба.</p><div className="support-layout"><div className="chat-card"><div className="chat-header"><div className="assistant-avatar"><img src="/assistant-icon.svg" alt="" /></div><div><b>SOSKA Assistant</b><small><i/> База знаний активна</small></div><span className="mode-tag">KNOWLEDGE MODE</span></div><div className="chat-messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?"S":initials(profile?.display_name||"Я")}</div><div className="message-bubble">{m.content.split("\n").map((line,j)=><p key={j}>{line.replace(/\*\*/g,"")}</p>)}</div></div>)}</div><form className="chat-input" onSubmit={answerSupport}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Опиши проблему или вставь текст ошибки…"/><button className="send-btn" disabled={!query.trim()}>↑</button></form><div className="chat-disclaimer">Ответы формируются по внутренней базе знаний. Критичные инциденты передавай ответственному технику.</div></div><aside className="support-side"><div className="side-card"><div className="eyebrow">ПОПУЛЯРНЫЕ ТЕМЫ</div>{["ПК не включается","Нет интернета","Игра не запускается","Steam: звонок переподключается"].map((x,i)=><button className="topic-link" key={x} onClick={()=>{setQuery(x);}}><span>{["▣","⌁","◉","◌"][i]}</span>{x}<b>↗</b></button>)}</div><div className="side-card safe-card"><span className="safe-icon">✓</span><b>Безопасность прежде всего</b><p>Не вскрывай блок питания, не отключай защиту Windows и не меняй настройки сети без согласования.</p></div></aside></div></div>}
+        {section==="support"&&<div className="page-enter"><div className="eyebrow">SOSKA INTELLIGENCE</div><h1>AI-поддержка<span className="accent-dot">.</span></h1><p className="muted">Техническая база знаний и пошаговая диагностика оборудования клуба.</p><div className="support-layout"><div className="chat-card"><div className="chat-header"><div className="assistant-avatar"><img src="/assistant-icon.svg" alt="" /></div><div><b>SOSKA Assistant</b><small><i/> База знаний · онлайн</small></div><span className="mode-tag">KNOWLEDGE MODE</span></div><div className="chat-messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?"S":initials(profile?.display_name||"Я")}</div><div className="message-bubble">{m.content.split("\n").map((line,j)=><p key={j}>{line.replace(/\*\*/g,"")}</p>)}</div></div>)}</div><form className="chat-input" onSubmit={answerSupport}><input aria-label="Описание технической проблемы" value={query} onChange={e=>setQuery(e.target.value)} placeholder={supportBusy?"Анализируем запрос…":"Опиши проблему или вставь текст ошибки…"} disabled={supportBusy}/><button className="send-btn" disabled={!query.trim()||supportBusy}>{supportBusy?"…":"↑"}</button></form><div className="chat-disclaimer">Ответы формируются по внутренней базе знаний. Критичные инциденты передавай ответственному технику.</div></div><aside className="support-side"><div className="side-card"><div className="eyebrow">ПОПУЛЯРНЫЕ ТЕМЫ</div>{["ПК не включается","Нет интернета","Игра не запускается","Steam: звонок переподключается"].map((x,i)=><button className="topic-link" key={x} onClick={()=>{setQuery(x);}}><span>{["▣","⌁","◉","◌"][i]}</span>{x}<b>↗</b></button>)}</div><div className="side-card safe-card"><span className="safe-icon">✓</span><b>Безопасность прежде всего</b><p>Не вскрывай блок питания, не отключай защиту Windows и не меняй настройки сети без согласования.</p></div></aside></div></div>}
 
         {section==="club"&&<div className="page-enter">
           <div className="eyebrow">TEAM WORKSPACE</div><h1>Мой клуб<span className="accent-dot">.</span></h1>
@@ -280,7 +288,7 @@ export default function Home(){
           </>}
         </div>}
 
-        {section==="profile"&&<div className="page-enter"><div className="eyebrow">ACCOUNT SETTINGS</div><h1>Профиль<span className="accent-dot">.</span></h1><div className="profile-card"><div className="profile-avatar">{initials(profile?.display_name||session.user.email)}</div><div><h2>{profile?.display_name||session.user.email.split("@")[0]}</h2><p className="muted">{session.user.email}</p><span className="role-pill">АККАУНТ АКТИВЕН</span></div></div><div className="settings-card"><div><b>Публичный ID</b><p className="muted">Используется для приглашения в клуб.</p></div><div className="public-id">{profile?.public_id||"—"}</div></div><div className="settings-card"><div><b>Обучение</b><p className="muted">Завершено {doneLessons} из {totalLessons||12} уроков.</p></div><span className="role-pill">{totalLessons?Math.round(doneLessons/totalLessons*100):0}%</span></div><button className="danger-btn" onClick={signOut}>Выйти из аккаунта</button><div className="install-help"><b>Установить приложение на iPhone</b><p>Открой сайт в Safari → нажми «Поделиться» → «На экран Домой». После установки SOSKA AI будет открываться в отдельном окне.</p></div></div>}
+        {section==="profile"&&<div className="page-enter"><div className="eyebrow">ACCOUNT SETTINGS</div><h1>Профиль<span className="accent-dot">.</span></h1><div className="profile-card"><div className="profile-avatar">{initials(profile?.display_name||session.user.email)}</div><div><h2>{profile?.display_name||session.user.email.split("@")[0]}</h2><p className="muted">{session.user.email}</p><span className="role-pill">АККАУНТ АКТИВЕН</span></div></div><div className="settings-card"><div><b>Публичный ID</b><p className="muted">Используется для приглашения в клуб.</p></div><div className="public-id">{profile?.public_id||"—"}</div></div><div className="settings-card"><div><b>Обучение</b><p className="muted">Завершено {doneLessons} из {totalLessons||12} уроков.</p></div><span className="role-pill">{totalLessons?Math.round(doneLessons/totalLessons*100):0}%</span></div><button className="danger-btn" onClick={signOut}>Выйти из аккаунта</button><div className="install-help"><b>Установить SOSKA AI на компьютер</b><p>Открой сайт в Microsoft Edge или Google Chrome. В меню браузера выбери «Приложения → Установить этот сайт как приложение» (Edge) или «Трансляция, сохранение и отправка → Установить страницу как приложение» (Chrome), если этот пункт доступен.</p></div></div>}
       </div>
       <footer className="app-footer"><span>© 2026 SOSKA AI</span><span>BUILT FOR CLUB TEAMS</span></footer>
     </section>
