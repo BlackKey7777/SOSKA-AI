@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "prebuild": "node scripts/check-content.mjs",
+    "check:content": "node scripts/check-content.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.57.0",
