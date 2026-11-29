@@ -81,3 +81,5 @@
  .group-code-actions{flex-direction:column-reverse}
  .group-code-actions button{width:100%}
 }
+
+.nav-icon img,.mobile-nav button img{width:18px;height:18px;object-fit:contain;display:inline-block;vertical-align:middle}
