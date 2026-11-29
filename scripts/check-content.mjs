@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { shuffle } from "../src/lib/quiz-utils.mjs";
 
 const quiz = readFileSync("src/app/quiz.js", "utf8");
+const knowledge = readFileSync("src/app/knowledge.js", "utf8");
+const knowledgeArticles = [...knowledge.matchAll(/\\{(?:title|"title"):/g)];
+assert.equal(knowledgeArticles.length, 18, "Expected 18 knowledge base articles");
+assert.ok(knowledge.includes("Как скачать и установить заблокированную в России программу на Windows"), "Windows blocked-app guide must be present");
+assert.ok(knowledge.includes("SmartScreen заблокировал запуск приложения"), "SmartScreen troubleshooting guide must be present");
+assert.ok(!knowledge.includes("iPhone") && !knowledge.includes("Android"), "Knowledge instructions must remain PC-only");
+console.log(`Knowledge checks passed: ${knowledgeArticles.length} Windows/PC troubleshooting articles.`);
+
 const categories = [...quiz.matchAll(/\{category:"([^"]+)",questions:\[/g)].map((m) => m[1]);
 const groups = quiz.split(/\{category:"[^"]+",questions:\[/).slice(1);
 const questionPattern = /^\["([^"]+)",\["([^"]+)","([^"]+)","([^"]+)"\],(\d)\],?$/gm;
