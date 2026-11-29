@@ -2,17 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "../lib/supabase";
+import { shuffle } from "../lib/quiz-utils.mjs";
 import { QUIZ } from "./quiz";
 import { KNOWLEDGE } from "./knowledge";
 
 const NAV = [
   ["overview","Обзор","⌂"],["academy","Академия","▤"],["support","AI-поддержка","✳"],["club","Мой клуб","◈"],["profile","Профиль","◎"]
 ];
-const shuffle = (items) => {
-  const a=[...items];
-  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
-  return a;
-};
+
 const initials = (s="S") => s.slice(0,1).toUpperCase();
 
 export default function Home(){

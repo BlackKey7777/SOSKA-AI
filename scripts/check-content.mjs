@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { shuffle } from "../src/lib/quiz-utils.mjs";
 
 const quiz = readFileSync("src/app/quiz.js", "utf8");
 const categories = [...quiz.matchAll(/\{category:"([^"]+)",questions:\[/g)].map((m) => m[1]);
@@ -30,3 +31,14 @@ readFileSync("public/sw.js", "utf8");
 readFileSync("public/icon.svg", "utf8");
 
 console.log(`Content checks passed: ${categories.length} categories, ${total} questions, balanced options, PWA assets present.`);
+
+const sample = [{ correct: true }, { correct: false }, { correct: false }];
+const positions = [0, 0, 0];
+for (let i = 0; i < 9000; i++) {
+  const shuffled = shuffle(sample);
+  assert.equal(shuffled.filter((item) => item.correct).length, 1, "Shuffle must preserve the correct answer");
+  positions[shuffled.findIndex((item) => item.correct)]++;
+}
+assert.ok(positions.every((count) => count > 2400 && count < 3600), `Correct answer distribution is biased: ${positions.join(", ")}`);
+assert.equal(sample[0].correct, true, "Shuffle must not mutate source options");
+console.log(`Shuffle distribution check passed: ${positions.join(" / ")}.`);
