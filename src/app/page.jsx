@@ -31,6 +31,14 @@ export default function Home(){
   const [busy,setBusy]=useState(false);
   const [clubName,setClubName]=useState("");
   const [inviteId,setInviteId]=useState("");
+  const [membershipRole,setMembershipRole]=useState(null);
+  const [joinMode,setJoinMode]=useState(null);
+  const [groupCodeInput,setGroupCodeInput]=useState("");
+  const [joinCode,setJoinCode]=useState("");
+  const [managerCode,setManagerCode]=useState("");
+  const [renameValue,setRenameValue]=useState("");
+  const [activity,setActivity]=useState([]);
+  const [showManagerCode,setShowManagerCode]=useState(false);
   const [courseOpen,setCourseOpen]=useState(null);
   const [lessonOpen,setLessonOpen]=useState(null);
   const [query,setQuery]=useState("");
@@ -47,10 +55,9 @@ export default function Home(){
 
   const loadWorkspace=useCallback(async (user)=>{
     if(!supabase||!user)return;
-    const [p,c,m,co,pr,k]=await Promise.all([
+    const [p,c,co,pr,k]=await Promise.all([
       supabase.from("profiles").select("*").eq("id",user.id).maybeSingle(),
-      supabase.from("club_members").select("club_id,role,clubs(id,name,created_at)").eq("user_id",user.id).limit(1).maybeSingle(),
-      supabase.from("club_members").select("id,user_id,role,profiles(display_name,public_id)").limit(100),
+      supabase.from("club_members").select("club_id,role,clubs(id,name,created_at,join_code)").eq("user_id",user.id).limit(1).maybeSingle(),
       supabase.from("courses").select("id,slug,title,description,category,level,duration_minutes,lessons(id,position,title,content,quiz)").eq("published",true).order("title"),
       supabase.from("course_progress").select("*").eq("user_id",user.id),
       supabase.from("knowledge_articles").select("id,title,category,body,tags").eq("published",true)
@@ -64,8 +71,17 @@ export default function Home(){
       profileRow=createdProfile||null;
     }
     if(profileRow)setProfile(profileRow);
-    if(c.data?.clubs){setClub(c.data.clubs);setMembers((m.data||[]).filter(x=>x.club_id===c.data.club_id));}
-    else {setClub(null);setMembers([]);}
+    if(c.data?.clubs){
+      const currentClub=c.data.clubs;
+      setClub(currentClub);setMembershipRole(c.data.role);setJoinCode(currentClub.join_code||"");setRenameValue(currentClub.name||"");
+      const [m,a]=await Promise.all([
+        supabase.from("club_members").select("id,club_id,user_id,role,created_at,profiles(display_name,public_id)").eq("club_id",c.data.club_id).order("created_at"),
+        ["owner","admin"].includes(c.data.role)?supabase.from("club_activity").select("id,actor_id,action,details,created_at").eq("club_id",c.data.club_id).order("created_at",{ascending:false}).limit(40):Promise.resolve({data:[]})
+      ]);
+      setMembers(m.data||[]);setActivity(a.data||[]);
+      if(c.data.role==="owner"){const {data:secret}=await supabase.rpc("get_club_manager_code",{p_club_id:c.data.club_id});setManagerCode(secret||"");}
+      else setManagerCode("");
+    }else{setClub(null);setMembers([]);setMembershipRole(null);setJoinCode("");setManagerCode("");setActivity([]);}
     if(co.data)setCourses(co.data.map(x=>({...x,lessons:(x.lessons||[]).sort((a,b)=>a.position-b.position)})));
     if(pr.data)setProgress(pr.data);
     if(k.data)setArticles(k.data);
@@ -97,9 +113,44 @@ export default function Home(){
 
   const createClub=async(e)=>{
     e.preventDefault();if(!clubName.trim())return;
-    setBusy(true);const {data,error}=await supabase.rpc("create_club",{p_name:clubName.trim()});setBusy(false);
+    setBusy(true);const {data,error}=await supabase.rpc("create_club_with_codes",{p_name:clubName.trim()});setBusy(false);
     if(error)return notify(error.message);
-    setClubName("");await loadWorkspace(session.user);notify("Клуб создан.");
+    setClubName("");setJoinCode(data?.join_code||"");setManagerCode(data?.manager_code||"");
+    await loadWorkspace(session.user);notify("Группа создана. Сохрани секретный код управляющего.");
+  };
+  const joinClub=async(e)=>{
+    e.preventDefault();if(!groupCodeInput.trim()||!joinMode)return;
+    setBusy(true);const {data,error}=await supabase.rpc("join_club_by_code",{p_code:groupCodeInput.trim(),p_expected_type:joinMode});setBusy(false);
+    if(error)return notify(error.message);
+    setGroupCodeInput("");setJoinMode(null);await loadWorkspace(session.user);setSection("club");
+    notify(data?.access_type==="manager"?"Вход выполнен. Открыта панель управляющего.":"Вход выполнен. Открыта панель администратора.");
+  };
+  const renameClub=async(e)=>{
+    e.preventDefault();if(!club||!renameValue.trim())return;
+    setBusy(true);const {error}=await supabase.rpc("rename_club",{p_club_id:club.id,p_name:renameValue.trim()});setBusy(false);
+    if(error)return notify(error.message);
+    await loadWorkspace(session.user);notify("Название группы обновлено.");
+  };
+  const rotateManagerCode=async()=>{
+    if(!club)return;
+    if(!window.confirm("Старый секретный код перестанет работать. Продолжить?"))return;
+    setBusy(true);const {data,error}=await supabase.rpc("rotate_club_manager_code",{p_club_id:club.id});setBusy(false);
+    if(error)return notify(error.message);
+    setManagerCode(data||"");setShowManagerCode(true);await loadWorkspace(session.user);setManagerCode(data||"");
+    notify("Секретный код обновлён. Старый код больше недействителен.");
+  };
+  const changeMemberRole=async(member,nextRole)=>{
+    if(!club)return;
+    setBusy(true);const {error}=await supabase.rpc("set_club_member_role",{p_club_id:club.id,p_user_id:member.user_id,p_role:nextRole});setBusy(false);
+    if(error)return notify(error.message);
+    await loadWorkspace(session.user);notify("Роль участника обновлена.");
+  };
+  const removeMember=async(member)=>{
+    if(!club)return;
+    if(!window.confirm("Удалить участника из группы?"))return;
+    setBusy(true);const {error}=await supabase.rpc("remove_club_member",{p_club_id:club.id,p_user_id:member.user_id});setBusy(false);
+    if(error)return notify(error.message);
+    await loadWorkspace(session.user);notify("Участник удалён из группы.");
   };
   const inviteMember=async(e)=>{
     e.preventDefault();if(!club||!inviteId.trim())return;
@@ -202,9 +253,31 @@ export default function Home(){
           {quizResult?<div className="quiz-result"><div className="result-score">{Math.round(quizResult.score/quizResult.total*100)}<small>%</small></div><div><h3>{quizResult.score>=Math.ceil(quizResult.total*.7)?"Тест пройден":"Есть что повторить"}</h3><p>Правильных ответов: {quizResult.score} из {quizResult.total}</p><button className="outline-btn" onClick={()=>setQuizResult(null)}>Вернуться к темам</button></div></div>:questionSet.length>0?<div className="quiz-box"><div className="quiz-progress"><span>ВОПРОС {quizIndex+1} / {questionSet.length}</span><div className="mini-track"><i style={{width:((quizIndex+1)/questionSet.length*100)+"%"}}/></div></div><h3>{questionSet[quizIndex].question}</h3><div className="answer-list">{questionSet[quizIndex].options.map((o,i)=><button key={o.text} className={"answer-option "+(selected===i?"chosen":"")} onClick={()=>setSelected(i)}><span className="answer-letter">{String.fromCharCode(65+i)}</span>{o.text}</button>)}</div><button className="primary-btn" disabled={selected===null} onClick={answerQuestion}>{quizIndex+1===questionSet.length?"Завершить тест":"Следующий вопрос"} <span>→</span></button></div>:<div className="quiz-categories">{QUIZ.map((q,i)=><button className="quiz-category" key={q.category} onClick={()=>startQuiz(q.category)}><span className="category-num">0{i+1}</span><b>{q.category}</b><small>7 вопросов · ~3 мин</small><span className="quick-arrow">↗</span></button>)}</div>}
         </div>}
 
-        {section==="support"&&<div className="page-enter"><div className="eyebrow">SOSKA INTELLIGENCE</div><h1>AI-поддержка<span className="accent-dot">.</span></h1><p className="muted">Техническая база знаний и пошаговая диагностика оборудования клуба.</p><div className="support-layout"><div className="chat-card"><div className="chat-header"><div className="assistant-avatar">✳</div><div><b>SOSKA Assistant</b><small><i/> База знаний активна</small></div><span className="mode-tag">KNOWLEDGE MODE</span></div><div className="chat-messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?"S":initials(profile?.display_name||"Я")}</div><div className="message-bubble">{m.content.split("\n").map((line,j)=><p key={j}>{line.replace(/\*\*/g,"")}</p>)}</div></div>)}</div><form className="chat-input" onSubmit={answerSupport}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Опиши проблему или вставь текст ошибки…"/><button className="send-btn" disabled={!query.trim()}>↑</button></form><div className="chat-disclaimer">Ответы формируются по внутренней базе знаний. Критичные инциденты передавай ответственному технику.</div></div><aside className="support-side"><div className="side-card"><div className="eyebrow">ПОПУЛЯРНЫЕ ТЕМЫ</div>{["ПК не включается","Нет интернета","Игра не запускается","Ошибки Windows"].map((x,i)=><button className="topic-link" key={x} onClick={()=>{setQuery(x);}}><span>{["▣","⌁","◉","⌘"][i]}</span>{x}<b>↗</b></button>)}</div><div className="side-card safe-card"><span className="safe-icon">✓</span><b>Безопасность прежде всего</b><p>Не вскрывай блок питания, не отключай защиту Windows и не меняй настройки сети без согласования.</p></div></aside></div></div>}
+        {section==="support"&&<div className="page-enter"><div className="eyebrow">SOSKA INTELLIGENCE</div><h1>AI-поддержка<span className="accent-dot">.</span></h1><p className="muted">Техническая база знаний и пошаговая диагностика оборудования клуба.</p><div className="support-layout"><div className="chat-card"><div className="chat-header"><div className="assistant-avatar"><img src="/assistant-icon.svg" alt="" /></div><div><b>SOSKA Assistant</b><small><i/> База знаний активна</small></div><span className="mode-tag">KNOWLEDGE MODE</span></div><div className="chat-messages">{messages.map((m,i)=><div className={"message "+m.role} key={i}><div className="message-avatar">{m.role==="assistant"?"S":initials(profile?.display_name||"Я")}</div><div className="message-bubble">{m.content.split("\n").map((line,j)=><p key={j}>{line.replace(/\*\*/g,"")}</p>)}</div></div>)}</div><form className="chat-input" onSubmit={answerSupport}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Опиши проблему или вставь текст ошибки…"/><button className="send-btn" disabled={!query.trim()}>↑</button></form><div className="chat-disclaimer">Ответы формируются по внутренней базе знаний. Критичные инциденты передавай ответственному технику.</div></div><aside className="support-side"><div className="side-card"><div className="eyebrow">ПОПУЛЯРНЫЕ ТЕМЫ</div>{["ПК не включается","Нет интернета","Игра не запускается","Steam: звонок переподключается"].map((x,i)=><button className="topic-link" key={x} onClick={()=>{setQuery(x);}}><span>{["▣","⌁","◉","◌"][i]}</span>{x}<b>↗</b></button>)}</div><div className="side-card safe-card"><span className="safe-icon">✓</span><b>Безопасность прежде всего</b><p>Не вскрывай блок питания, не отключай защиту Windows и не меняй настройки сети без согласования.</p></div></aside></div></div>}
 
-        {section==="club"&&<div className="page-enter"><div className="eyebrow">TEAM WORKSPACE</div><h1>Мой клуб<span className="accent-dot">.</span></h1><p className="muted">Создай пространство и управляй доступом сотрудников.</p>{!club?<div className="club-create-card"><div className="create-symbol">◈</div><h2>У тебя пока нет клуба</h2><p>Создай клуб, чтобы приглашать сотрудников по их четырёхзначному ID, сохранять результаты тестов и вести обращения.</p><form onSubmit={createClub} className="inline-form"><input value={clubName} onChange={e=>setClubName(e.target.value)} placeholder="Название клуба" maxLength={120} required/><button className="primary-btn" disabled={busy}>Создать клуб</button></form></div>:<><div className="club-overview"><div className="club-avatar large">{initials(club.name)}</div><div><span className="eyebrow">АКТИВНОЕ ПРОСТРАНСТВО</span><h2>{club.name}</h2><p className="muted">{members.length} участников</p></div><span className="role-pill">{members.find(m=>m.user_id===session.user.id)?.role||"Участник"}</span></div><div className="section-heading"><div><div className="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</div><h2>Команда клуба</h2></div></div><div className="member-list">{members.map(m=><div className="member-row" key={m.id}><div className="user-avatar">{initials(m.profiles?.display_name||"U")}</div><div><b>{m.profiles?.display_name||"Участник"}</b><small>ID: {m.profiles?.public_id||"—"}</small></div><span className="role-pill">{m.role}</span></div>)}</div>{["owner","admin"].includes(members.find(m=>m.user_id===session.user.id)?.role)&&<form onSubmit={inviteMember} className="invite-card"><div><b>Пригласить сотрудника</b><p className="muted">Введи его публичный ID из профиля.</p></div><div className="inline-form"><input value={inviteId} onChange={e=>setInviteId(e.target.value.replace(/\D/g,"").slice(0,4))} placeholder="0000" inputMode="numeric" maxLength={4}/><button className="primary-btn" disabled={busy||inviteId.length!==4}>Добавить</button></div></form>}</>}</div>}
+        {section==="club"&&<div className="page-enter">
+          <div className="eyebrow">TEAM WORKSPACE</div><h1>Мой клуб<span className="accent-dot">.</span></h1>
+          <p className="muted">Киберклуб — единая группа сотрудников, доступов и истории действий.</p>
+          {!club?<div className="group-entry-wrap">
+            <div className="club-create-card"><div className="create-symbol">◈</div><h2>Создать киберклуб</h2><p>Создатель становится главным управляющим. После создания система выдаст общий ID для администраторов и отдельный секретный код для второго управляющего.</p><form onSubmit={createClub} className="inline-form"><input value={clubName} onChange={e=>setClubName(e.target.value)} placeholder="Название киберклуба" maxLength={80} required/><button className="primary-btn" disabled={busy}>{busy?"Создаём…":"Создать группу"}</button></form></div>
+            <div className="group-entry-grid">
+              <button className={"group-entry-card "+(joinMode==="admin"?"selected":"")} onClick={()=>setJoinMode(joinMode==="admin"?null:"admin")}><span className="group-entry-icon admin-icon">⌘</span><b>Я администратор</b><small>Войти по общему ID группы</small><span className="quick-arrow">↗</span></button>
+              <button className={"group-entry-card "+(joinMode==="manager"?"selected":"")} onClick={()=>setJoinMode(joinMode==="manager"?null:"manager")}><span className="group-entry-icon manager-icon">◆</span><b>Я управляющий</b><small>Войти по секретному коду</small><span className="quick-arrow">↗</span></button>
+            </div>
+            {joinMode&&<form className="group-code-form" onSubmit={joinClub}><div className="eyebrow">{joinMode==="manager"?"MANAGER ACCESS":"ADMIN ACCESS"}</div><h3>{joinMode==="manager"?"Вход управляющего":"Вход администратора"}</h3><p className="muted">{joinMode==="manager"?"Введи секретный код, который может передать только главный управляющий.":"Введи общий ID киберклуба, который выдал управляющий."}</p><label>{joinMode==="manager"?"Секретный код":"ID группы"}<input value={groupCodeInput} onChange={e=>setGroupCodeInput(e.target.value.toUpperCase().replace(/[^A-F0-9]/g,"").slice(0,24))} placeholder={joinMode==="manager"?"Вставь секретный код":"Вставь ID группы"} autoComplete="off" spellCheck="false" required/></label><div className="group-code-actions"><button type="button" className="outline-btn" onClick={()=>{setJoinMode(null);setGroupCodeInput("");}}>Отмена</button><button className="primary-btn" disabled={busy||groupCodeInput.length<8}>{busy?"Проверяем…":"Подключиться"}</button></div></form>}
+          </div>:<>
+            <div className="club-overview"><div className="club-avatar large">{initials(club.name)}</div><div className="club-overview-main"><span className="eyebrow">{membershipRole==="owner"?"ГЛАВНЫЙ УПРАВЛЯЮЩИЙ":membershipRole==="admin"?"ПАНЕЛЬ УПРАВЛЯЮЩЕГО":"ПАНЕЛЬ АДМИНИСТРАТОРА"}</span><h2>{club.name}</h2><p className="muted">{members.length} участников · {membershipRole==="owner"?"Полный контроль группы":membershipRole==="admin"?"Управление командой":"Рабочий доступ"}</p></div><span className="role-pill">{membershipRole==="owner"?"Главный":membershipRole==="admin"?"Управляющий":"Администратор"}</span></div>
+            <div className="group-codes-grid">
+              <div className="group-code-card"><div className="eyebrow">ОБЩИЙ ID ГРУППЫ</div><p>Передавай этот код администраторам, которых нужно подключить к киберклубу.</p><div className="code-display">{joinCode||"—"}</div><button className="outline-btn" onClick={()=>{navigator.clipboard?.writeText(joinCode);notify("ID группы скопирован.");}} disabled={!joinCode}>Копировать ID</button></div>
+              {membershipRole==="owner"&&<div className="group-code-card secret-card"><div className="eyebrow">СЕКРЕТНЫЙ КОД УПРАВЛЯЮЩЕГО</div><p>Видит только главный управляющий. Передавай его только человеку, которому доверяешь полный доступ.</p><div className="code-display secret-display">{showManagerCode?managerCode:"•••• •••• •••• ••••"}</div><div className="code-card-actions"><button className="outline-btn" onClick={()=>setShowManagerCode(!showManagerCode)}>{showManagerCode?"Скрыть код":"Показать код"}</button><button className="outline-btn" onClick={()=>{navigator.clipboard?.writeText(managerCode);notify("Секретный код скопирован.");}} disabled={!managerCode}>Копировать</button></div><button className="text-btn rotate-code-btn" onClick={rotateManagerCode} disabled={busy}>Обновить секретный код ↻</button></div>}
+            </div>
+            {membershipRole==="owner"&&<form onSubmit={renameClub} className="rename-group-card"><div><div className="eyebrow">НАСТРОЙКИ ГРУППЫ</div><b>Название киберклуба</b><p className="muted">Изменения сразу увидят все участники.</p></div><div className="rename-form"><input value={renameValue} onChange={e=>setRenameValue(e.target.value)} maxLength={80} minLength={2} required/><button className="primary-btn" disabled={busy||renameValue.trim()===club.name}>Сохранить</button></div></form>}
+            <div className="section-heading"><div><div className="eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</div><h2>Команда клуба</h2></div><span className="muted small">{members.length} участников</span></div>
+            <div className="member-list">{members.map(m=><div className="member-row" key={m.id}><div className="user-avatar">{initials(m.profiles?.display_name||"U")}</div><div className="member-identity"><b>{m.profiles?.display_name||"Участник"}</b><small>ID: {m.profiles?.public_id||"—"}</small></div><span className="role-pill">{m.role==="owner"?"Главный управляющий":m.role==="admin"?"Управляющий":"Администратор"}</span>{membershipRole==="owner"&&m.role!=="owner"&&<select className="member-role-select" value={m.role} onChange={e=>changeMemberRole(m,e.target.value)} disabled={busy}><option value="technician">Администратор</option><option value="admin">Управляющий</option></select>}{membershipRole==="owner"&&m.role!=="owner"&&<button className="member-remove" onClick={()=>removeMember(m)} disabled={busy} title="Удалить участника">×</button>}{membershipRole==="admin"&&m.role==="technician"&&<button className="member-remove" onClick={()=>removeMember(m)} disabled={busy} title="Удалить участника">×</button>}</div>)}</div>
+            {["owner","admin"].includes(membershipRole)&&<form onSubmit={inviteMember} className="invite-card"><div><b>Добавить сотрудника по личному ID</b><p className="muted">Четырёхзначный ID находится в профиле сотрудника.</p></div><div className="inline-form"><input value={inviteId} onChange={e=>setInviteId(e.target.value.replace(/\D/g,"").slice(0,4))} placeholder="0000" inputMode="numeric" maxLength={4}/><button className="primary-btn" disabled={busy||inviteId.length!==4}>Добавить</button></div></form>}
+            {["owner","admin"].includes(membershipRole)&&<div className="activity-panel"><div className="section-heading"><div><div className="eyebrow">CONTROL LOG</div><h2>История действий</h2></div><span className="muted small">Последние 40 событий</span></div>{activity.length?activity.map(item=><div className="activity-row" key={item.id}><span className="activity-dot"/><div><b>{({club_created:"Создан киберклуб",club_renamed:"Изменено название группы",member_added:"Добавлен участник",member_joined:"Участник подключился",member_removed:"Участник удалён",member_role_changed:"Изменена роль участника",manager_code_rotated:"Обновлён секретный код",support_thread_opened:"Создано обращение в поддержку",quiz_completed:"Завершено тестирование",course_progress_updated:"Обновлён прогресс обучения"})[item.action]||"Действие в группе"}</b><small>{item.details?.new_name?"Новое название: "+item.details.new_name:item.details?.topic?item.details.topic+": "+item.details.score+"/"+item.details.total:item.details?.subject||item.details?.access_type||""} · {new Date(item.created_at).toLocaleString("ru-RU")}</small></div></div>):<div className="empty-state">Пока нет записей. Действия участников будут появляться здесь.</div>}</div>}
+          </>}
+        </div>}
 
         {section==="profile"&&<div className="page-enter"><div className="eyebrow">ACCOUNT SETTINGS</div><h1>Профиль<span className="accent-dot">.</span></h1><div className="profile-card"><div className="profile-avatar">{initials(profile?.display_name||session.user.email)}</div><div><h2>{profile?.display_name||session.user.email.split("@")[0]}</h2><p className="muted">{session.user.email}</p><span className="role-pill">АККАУНТ АКТИВЕН</span></div></div><div className="settings-card"><div><b>Публичный ID</b><p className="muted">Используется для приглашения в клуб.</p></div><div className="public-id">{profile?.public_id||"—"}</div></div><div className="settings-card"><div><b>Обучение</b><p className="muted">Завершено {doneLessons} из {totalLessons||12} уроков.</p></div><span className="role-pill">{totalLessons?Math.round(doneLessons/totalLessons*100):0}%</span></div><button className="danger-btn" onClick={signOut}>Выйти из аккаунта</button><div className="install-help"><b>Установить приложение на iPhone</b><p>Открой сайт в Safari → нажми «Поделиться» → «На экран Домой». После установки SOSKA AI будет открываться в отдельном окне.</p></div></div>}
       </div>
