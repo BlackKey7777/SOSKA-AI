@@ -196,7 +196,8 @@ export default function Home(){
     const pool=[...articles,...KNOWLEDGE];
     const words=text.toLowerCase().split(/[^а-яёa-z0-9]+/).filter(w=>w.length>2);
     const ranked=pool.map(a=>({...a,rank:words.reduce((n,w)=>n+((a.title+" "+a.category+" "+(a.tags||[]).join(" ")+" "+a.body).toLowerCase().includes(w)?1:0),0)})).sort((a,b)=>b.rank-a.rank);
-    const best=ranked.filter(x=>x.rank>0).slice(0,2);
+    const maxRank=ranked[0]?.rank||0;
+    const best=ranked.filter(x=>x.rank>0&&x.rank>=Math.max(2,maxRank-1)).slice(0,2);
     let response=best.length
       ? "Нашёл подходящие материалы в базе знаний:\n\n"+best.map(a=>"**"+a.title+"**\n"+a.body).join("\n\n---\n\n")+"\n\nЕсли проблема сохраняется, зафиксируй код ошибки и передай её ответственному технику."
       : "В текущей базе знаний нет точного совпадения. Уточни модель устройства, текст ошибки и затронуто одно рабочее место или весь клуб. Не отключай защиту и не меняй сетевые настройки клуба без согласования.";
