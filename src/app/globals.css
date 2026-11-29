@@ -83,3 +83,13 @@
 }
 
 .nav-icon img,.mobile-nav button img{width:18px;height:18px;object-fit:contain;display:inline-block;vertical-align:middle}
+
+/* Pilot-readiness polish */
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+button,input,select{ -webkit-tap-highlight-color:transparent}
+.chat-input input:disabled{opacity:.7;cursor:wait}
+.send-btn:disabled{opacity:.45;cursor:not-allowed}
+.message-bubble{overflow-wrap:anywhere}
+.install-help{line-height:1.7}
+@media(min-width:1200px){.content-area{padding-top:42px}}
+@media(max-width:760px){.content-area{padding-left:18px;padding-right:18px}.topbar{padding:0 16px}.status-pill{display:none}}
